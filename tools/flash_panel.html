@@ -1,0 +1,549 @@
+<style>
+.local-tool-links { display: flex; justify-content: flex-end; margin-top: 12px; }
+.local-tool-links .action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  text-decoration: none;
+}
+.local-tool-links .action:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+#wifiTitle { scroll-margin-top: 16px; }
+.flash-panel { min-width: 0; }
+.flash-panel .flash-actions { margin-top: 14px; }
+.flash-panel .flash-confirm {
+  margin-top: 16px;
+  padding: 13px;
+  border: 1px solid #68564d;
+  border-radius: 10px;
+  background: #2b2529;
+}
+.flash-panel .flash-confirm p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.flash-panel progress {
+  width: 100%;
+  height: 10px;
+  margin-top: 12px;
+  accent-color: var(--purple);
+}
+.flash-panel .flash-log {
+  max-height: 230px;
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #14151c;
+  color: var(--text);
+  font: 11px/1.6 Consolas, monospace;
+}
+.flash-panel .flash-log:focus-visible { outline: 2px solid var(--purple); }
+.flash-panel .wifi-section {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.flash-panel .wifi-scan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.flash-panel .wifi-scan-row select {
+  flex: 1 1 140px;
+  width: auto;
+}
+.flash-panel .wifi-input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #454755;
+  border-radius: 8px;
+  background: #272936;
+  color: var(--text);
+  font-size: 13px;
+}
+
+</style>
+<nav class="local-tool-links" id="localToolLinks" aria-label="本机工具">
+  <a class="action primary" href="#wifiTitle">Wi-Fi 配网</a>
+</nav>
+<section class="panel flash-panel" aria-labelledby="flashTitle">
+  <div class="panel-title"><h2 id="flashTitle">固件烧录</h2><span class="step">UART</span></div>
+  <p class="note">连接开发板的 UART 烧录口，关闭占用这个串口的监视器等工具。烧录状态通过本机服务读取。</p>
+  <p class="note" id="flashFirmware">正在检查本地固件。</p>
+  <label class="field" for="flashPort">检测到的 USB 串口</label>
+  <select id="flashPort" disabled><option value="">请选择串口</option></select>
+  <div class="actions flash-actions">
+    <button class="action" id="flashRefresh" type="button" disabled>刷新串口</button>
+    <button class="action primary" id="flashReview" type="button" disabled>烧录固件</button>
+  </div>
+  <div class="flash-confirm" id="flashConfirm" role="group" aria-label="确认烧录目标" hidden>
+    <p id="flashConfirmText"></p>
+    <div class="actions">
+      <button class="action primary" id="flashWrite" type="button">确认写入</button>
+      <button class="action" id="flashCancel" type="button">返回</button>
+    </div>
+  </div>
+  <p class="monitor-status" id="flashStatus" role="status">正在读取烧录状态。</p>
+  <p class="monitor-status warning" id="flashError" role="alert" hidden></p>
+  <progress id="flashProgress" aria-label="正在烧录固件" hidden></progress>
+  <pre class="flash-log" id="flashLog" aria-label="烧录日志" tabindex="0" hidden></pre>
+  <div class="wifi-section" aria-labelledby="wifiTitle">
+    <div class="panel-title"><h2 id="wifiTitle" tabindex="-1">串口配置 Wi-Fi</h2><span class="step">2.4 GHz</span></div>
+    <p class="note">先运行最新版固件，再把数据线接到 UART 口，并在上方选择串口。保存后等设备连网几秒，再读取并切换地址。</p>
+    <form id="wifiConfigForm" autocomplete="off" novalidate>
+      <label class="field" for="wifiSsid">Wi-Fi 名称</label>
+      <input class="wifi-input" id="wifiSsid" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" disabled>
+      <div class="wifi-scan-row">
+        <button class="action" id="wifiScan" type="button" disabled>扫描 Wi-Fi</button>
+        <select id="wifiNetwork" aria-label="扫描到的 Wi-Fi 网络" disabled>
+          <option value="">请先扫描 Wi-Fi</option>
+        </select>
+      </div>
+      <p class="note">选择扫描结果会填入网络名称。隐藏网络可手动输入。</p>
+      <label class="field" for="wifiPassword">Wi-Fi 密码</label>
+      <input class="wifi-input" id="wifiPassword" type="password" maxlength="64" autocomplete="off" autocapitalize="none" disabled>
+      <p class="note">开放网络可留空密码。保存成功后会清空密码输入框。</p>
+      <p class="monitor-status warning" id="wifiInputError" hidden></p>
+      <div class="actions flash-actions">
+        <button class="action primary" id="wifiSave" type="submit" disabled>保存 Wi-Fi</button>
+        <button class="action" id="wifiRead" type="button" disabled>读取并切换地址</button>
+      </div>
+    </form>
+    <p class="monitor-status" id="wifiStatus" role="status">连接 UART 后可配置。</p>
+    <p class="note">读到设备地址后，可把数据线接回原生 USB 音频口。</p>
+  </div>
+</section>
+<script>
+(() => {
+  "use strict";
+
+  const topbar = document.querySelector("header.topbar");
+  const localToolLinks = document.getElementById("localToolLinks");
+  if (topbar && localToolLinks) topbar.after(localToolLinks);
+
+  const ui = {
+    firmware: document.getElementById("flashFirmware"),
+    port: document.getElementById("flashPort"),
+    refresh: document.getElementById("flashRefresh"),
+    review: document.getElementById("flashReview"),
+    confirm: document.getElementById("flashConfirm"),
+    confirmText: document.getElementById("flashConfirmText"),
+    write: document.getElementById("flashWrite"),
+    cancel: document.getElementById("flashCancel"),
+    status: document.getElementById("flashStatus"),
+    error: document.getElementById("flashError"),
+    progress: document.getElementById("flashProgress"),
+    log: document.getElementById("flashLog"),
+    wifiForm: document.getElementById("wifiConfigForm"),
+    wifiSsid: document.getElementById("wifiSsid"),
+    wifiPassword: document.getElementById("wifiPassword"),
+    wifiScan: document.getElementById("wifiScan"),
+    wifiNetwork: document.getElementById("wifiNetwork"),
+    wifiInputError: document.getElementById("wifiInputError"),
+    wifiSave: document.getElementById("wifiSave"),
+    wifiRead: document.getElementById("wifiRead"),
+    wifiStatus: document.getElementById("wifiStatus")
+  };
+
+  const jobStatuses = ["idle", "running", "succeeded", "failed"];
+  let state = null;
+  let reviewed = null;
+  let timer;
+  let statusRequest = null;
+  let submitting = false;
+  let fresh = false;
+  let readError = "";
+  let writeError = "";
+  let portSignature = "";
+  let wifiAction = null;
+  let wifiMessage = "";
+  let wifiWarning = false;
+  let scanPort = "";
+  let scannedNetworks = [];
+
+  function firmwareName() {
+    return state?.firmware.label || "当前固件";
+  }
+
+  function portAvailable(port) {
+    return state?.ports.some(item => item.name === port) === true;
+  }
+
+  function serialOccupied() {
+    return state?.serial_busy === true || state?.job.status === "running";
+  }
+
+  function canChoosePort() {
+    return fresh && !serialOccupied();
+  }
+
+  function canWriteFirmware() {
+    return canChoosePort() && state?.firmware.ready === true;
+  }
+
+  function validWifiSsid(ssid) {
+    if (typeof ssid !== "string" || /[\x00-\x1f\x7f]/.test(ssid)) return false;
+    const bytes = new TextEncoder().encode(ssid).length;
+    return bytes >= 1 && bytes <= 32;
+  }
+
+  function wifiInputError() {
+    const password = ui.wifiPassword.value;
+    if (!validWifiSsid(ui.wifiSsid.value)) {
+      return "Wi-Fi 名称需为 1–32 个 UTF-8 字节，且不能含控制字符。";
+    }
+    if (password !== "" && !/^[\x20-\x7e]{8,63}$/.test(password) && !/^[0-9a-fA-F]{64}$/.test(password)) {
+      return "密码应为 8–63 个可打印 ASCII 字符、64 个十六进制字符，或留空。";
+    }
+    return "";
+  }
+
+  function setWifiNetworks(networks, placeholder) {
+    scannedNetworks = networks;
+    ui.wifiNetwork.replaceChildren(new Option(placeholder, ""));
+    for (const network of networks) {
+      const label = network.ssid + " · " + Math.round(network.rssi) + " dBm · " +
+        (network.open ? "开放" : "加密");
+      ui.wifiNetwork.add(new Option(label, network.ssid));
+    }
+  }
+
+  function renderWifi(locked) {
+    if (scanPort && scanPort !== ui.port.value) {
+      scanPort = "";
+      setWifiNetworks([], "请先扫描 Wi-Fi");
+      wifiMessage = "";
+      wifiWarning = false;
+    }
+    const ready = canChoosePort() && portAvailable(ui.port.value) && !reviewed;
+    const fieldLocked = submitting || serialOccupied() || Boolean(wifiAction) || !ready;
+    ui.wifiSsid.disabled = fieldLocked;
+    ui.wifiPassword.disabled = fieldLocked;
+    const inputError = wifiInputError();
+    ui.wifiInputError.textContent = inputError;
+    ui.wifiInputError.hidden = !inputError || (!ui.wifiSsid.value && !ui.wifiPassword.value);
+    ui.wifiSave.disabled = locked || !ready || Boolean(inputError);
+    ui.wifiRead.disabled = locked || !ready;
+    ui.wifiScan.disabled = locked || !ready;
+    ui.wifiNetwork.disabled = fieldLocked || !scannedNetworks.length;
+    let message = wifiMessage || "可扫描附近的 Wi-Fi，也可手动填写网络名称。";
+    if (readError) message = "暂时无法读取串口状态，页面会自动刷新。";
+    else if (!state) message = "正在检测 USB 串口。";
+    else if (!state.ports.length) message = "未检测到 USB 串口，请连接 UART 口后刷新。";
+    else if (!portAvailable(ui.port.value)) message = "请在上方选择 UART 串口。";
+    if (wifiAction === "save") message = "正在通过 UART 保存 Wi-Fi。";
+    if (wifiAction === "read") message = "正在通过 UART 读取设备地址。";
+    if (wifiAction === "scan") message = "盒子正在扫描附近的 2.4 GHz Wi-Fi，请稍等。";
+    if (!wifiAction && !readError && serialOccupied()) message = "UART 正在使用，任务结束后可继续。";
+    if (ui.wifiStatus.textContent !== message) ui.wifiStatus.textContent = message;
+    ui.wifiStatus.classList.toggle("warning", !wifiAction && Boolean(readError || (wifiWarning && !serialOccupied())));
+  }
+
+  function renderPorts() {
+    const ports = state?.ports || [];
+    const signature = JSON.stringify(ports);
+    if (signature !== portSignature) {
+      const selected = ui.port.value;
+      ui.port.replaceChildren(new Option("请选择串口", ""));
+      for (const port of ports) {
+        const description = port.description && port.description !== port.name ?
+          port.name + " · " + port.description : port.name;
+        ui.port.add(new Option(description, port.name));
+      }
+      if (portAvailable(selected)) ui.port.value = selected;
+      portSignature = signature;
+    }
+    if (state?.job.status === "running" && portAvailable(state.job.port)) {
+      ui.port.value = state.job.port;
+    }
+  }
+
+  function renderLog(log) {
+    const content = typeof log === "string" ? log : "";
+    ui.log.hidden = !content;
+    if (ui.log.textContent !== content) {
+      const follow = !ui.log.textContent ||
+        ui.log.scrollHeight - ui.log.scrollTop - ui.log.clientHeight < 24;
+      ui.log.textContent = content;
+      if (follow) ui.log.scrollTop = ui.log.scrollHeight;
+    }
+  }
+
+  function render() {
+    const job = state?.job;
+    const running = job?.status === "running";
+    const locked = submitting || serialOccupied() || Boolean(wifiAction);
+    renderPorts();
+    if (reviewed && (!canWriteFirmware() || !portAvailable(reviewed.port) || reviewed.label !== firmwareName())) {
+      reviewed = null;
+    }
+    ui.port.disabled = locked || !canChoosePort() || !state.ports.length || Boolean(reviewed);
+    ui.refresh.disabled = locked;
+    ui.review.disabled = locked || !canWriteFirmware() || !portAvailable(ui.port.value) || Boolean(reviewed);
+    ui.confirm.hidden = !reviewed;
+    ui.write.disabled = locked || !reviewed;
+    ui.cancel.disabled = submitting;
+    if (reviewed) {
+      ui.confirmText.textContent = "将「" + reviewed.label + "」写入 " + reviewed.port +
+        "。请核对这是目标开发板的 UART 烧录口。";
+    }
+
+    ui.firmware.textContent = state ?
+      (state.firmware.ready ? "固件已就绪 · " + firmwareName() :
+        state.firmware.error || "当前没有可烧录固件。") : "正在检查本地固件。";
+
+    let message = "正在读取烧录状态。";
+    if (submitting) {
+      message = "正在提交烧录请求。";
+    } else if (readError) {
+      message = readError + " 页面会自动刷新状态。";
+    } else if (!fresh && writeError) {
+      message = "正在重新读取本机烧录状态。";
+    } else if (running) {
+      message = (job.port || "所选串口") + " 正在烧录。请保持连接。";
+    } else if (state?.serial_busy === true || wifiAction) {
+      message = "UART 正在使用，请等待当前任务结束。";
+    } else if (job?.status === "succeeded") {
+      message = "烧录完成" + (job.port ? " · " + job.port : "。");
+    } else if (job?.status === "failed") {
+      message = "烧录失败" + (job.port ? " · " + job.port : "。") + " 请查看日志。";
+    } else if (state?.firmware.ready) {
+      message = state.ports.length ? "请选择串口，核对后确认写入。" :
+        "未检测到 USB 串口。连接 UART 烧录口后可刷新。";
+    } else if (state) {
+      message = "等待本地固件就绪。";
+    }
+
+    if (ui.status.textContent !== message) ui.status.textContent = message;
+    ui.status.classList.toggle("warning", Boolean(readError || job?.status === "failed"));
+    ui.error.textContent = writeError;
+    ui.error.hidden = !writeError;
+    ui.progress.hidden = !running && !submitting;
+    renderLog(job?.log);
+    renderWifi(locked);
+  }
+
+  function validState(value) {
+    return value && typeof value.firmware?.ready === "boolean" &&
+      Array.isArray(value.ports) &&
+      value.ports.every(port => typeof port?.name === "string" && port.name.length > 0) &&
+      jobStatuses.includes(value.job?.status);
+  }
+
+  async function requestLocalJson(path, body, service, signal) {
+    try {
+      const options = { cache: "no-store", signal };
+      if (body) {
+        options.method = "POST";
+        options.headers = { "Content-Type": "application/json" };
+        options.body = JSON.stringify(body);
+      }
+      const response = await fetch(path, options);
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof result?.error === "string" ? result.error :
+          service + "返回 HTTP " + response.status + "。");
+      }
+      return result;
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error(service + "响应超时。");
+      if (error instanceof TypeError) throw new Error("无法连接本机" + service + "。");
+      throw error;
+    }
+  }
+
+  async function requestFlash(port, controller = new AbortController()) {
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    try {
+      const result = await requestLocalJson("/api/flash", port ? { port } : null,
+        "烧录服务", controller.signal);
+      if (!validState(result)) throw new Error("烧录服务返回的状态格式无效。");
+      return result;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function schedule(delay) {
+    clearTimeout(timer);
+    timer = setTimeout(refreshState, delay);
+  }
+
+  function cancelStatusRefresh() {
+    clearTimeout(timer);
+    const request = statusRequest;
+    statusRequest = null;
+    request?.abort();
+  }
+
+  async function refreshState() {
+    if (statusRequest || submitting || wifiAction) return;
+    const request = new AbortController();
+    statusRequest = request;
+    try {
+      const latest = await requestFlash(null, request);
+      if (statusRequest !== request) return;
+      state = latest;
+      fresh = true;
+      readError = "";
+    } catch (error) {
+      if (statusRequest !== request) return;
+      fresh = false;
+      readError = error.message;
+    } finally {
+      if (statusRequest === request) {
+        statusRequest = null;
+        render();
+        schedule(serialOccupied() ? 700 : 2500);
+      }
+    }
+  }
+
+  async function writeFirmware() {
+    if (submitting || wifiAction || !reviewed || !canWriteFirmware() ||
+        !portAvailable(reviewed.port) || reviewed.label !== firmwareName()) return;
+    const port = reviewed.port;
+    reviewed = null;
+    submitting = true;
+    writeError = "";
+    cancelStatusRefresh();
+    render();
+    let sent = false;
+    try {
+      const stopButton = document.getElementById("stopMonitor");
+      if (typeof stopMonitor === "function" && stopButton && !stopButton.disabled) {
+        await stopMonitor("准备烧录，电脑耳机监听已停止。");
+      }
+      sent = true;
+      state = await requestFlash(port);
+      fresh = true;
+      readError = "";
+    } catch (error) {
+      if (sent) {
+        fresh = false;
+        writeError = error.message + " 请查看刷新后的任务状态。";
+      } else {
+        writeError = "请先停止电脑耳机监听，再确认烧录。";
+      }
+    } finally {
+      submitting = false;
+      render();
+      schedule(fresh ? 700 : 0);
+    }
+  }
+
+  async function configureWifi(action) {
+    const port = ui.port.value;
+    if (submitting || wifiAction || reviewed || !canChoosePort() || !portAvailable(port)) return;
+    const saving = action === "save";
+    const scanning = action === "scan";
+    if (saving && wifiInputError()) return;
+    const password = saving ? ui.wifiPassword.value : "";
+    wifiAction = action;
+    wifiMessage = "";
+    wifiWarning = false;
+    cancelStatusRefresh();
+    let controller;
+    let scanTimeout;
+    if (scanning) {
+      scanPort = port;
+      setWifiNetworks([], "正在扫描 Wi-Fi…");
+      controller = new AbortController();
+      scanTimeout = setTimeout(() => controller.abort(), 28000);
+    }
+    render();
+    try {
+      const route = saving ? "/api/wifi" : (scanning ? "/api/wifi/scan" : "/api/wifi/status");
+      const body = saving ? { port, ssid: ui.wifiSsid.value, password } : { port };
+      const result = await requestLocalJson(route, body, "配网服务", controller?.signal);
+      if (result?.ok !== true) {
+        throw new Error(typeof result?.error === "string" ? result.error : "配网服务返回的状态无效。");
+      }
+      if (scanning) {
+        if (!Array.isArray(result.networks)) throw new Error("设备返回的扫描结果格式无效。");
+        const networks = result.networks.filter(network => validWifiSsid(network?.ssid) &&
+          Number.isFinite(network.rssi) && typeof network.open === "boolean");
+        setWifiNetworks(networks, networks.length ? "请选择扫描结果" : "未发现可选 Wi-Fi");
+        wifiMessage = networks.length ? "找到 " + networks.length + " 个网络，可在下拉框中选择。" :
+          "未扫描到可选的 2.4 GHz Wi-Fi，也可以手动输入网络名称。";
+      } else if (saving) {
+        if (result.saved !== true) throw new Error("设备尚未确认保存 Wi-Fi。");
+        ui.wifiPassword.value = "";
+        wifiMessage = "Wi-Fi 已保存。等待设备连网几秒，再点击“读取并切换地址”。";
+      } else {
+        if (typeof result.ssid !== "string" || typeof result.ip !== "string" ||
+            typeof result.device !== "string") {
+          throw new Error("配网服务返回的设备地址无效。");
+        }
+        if (result.ip && result.device) {
+          wifiMessage = "监听地址已切换到 " + result.device + (result.ssid ? " · " + result.ssid : "") + "。";
+        } else {
+          wifiMessage = "设备尚未取得 IP 地址。等待几秒后再读取。";
+        }
+      }
+    } catch (error) {
+      const message = error.message || "配网请求失败。";
+      wifiMessage = password ? message.split(password).join("••••") : message;
+      if (scanning) {
+        setWifiNetworks([], "扫描未完成");
+        if (!wifiMessage.includes("手动")) {
+          wifiMessage += " 请确认 UART 连接并运行最新版固件，也可手动输入网络名称。";
+        }
+      }
+      wifiWarning = true;
+    } finally {
+      if (scanTimeout !== undefined) clearTimeout(scanTimeout);
+      wifiAction = null;
+      fresh = false;
+      render();
+      schedule(0);
+    }
+  }
+
+  ui.port.addEventListener("change", () => {
+    wifiMessage = "";
+    wifiWarning = false;
+    render();
+  });
+  ui.wifiSsid.addEventListener("input", () => {
+    ui.wifiNetwork.value = "";
+    render();
+  });
+  ui.wifiScan.addEventListener("click", () => configureWifi("scan"));
+  ui.wifiNetwork.addEventListener("change", () => {
+    const selected = ui.wifiNetwork.value;
+    if (ui.wifiNetwork.disabled || !scannedNetworks.some(network => network.ssid === selected)) return;
+    ui.wifiSsid.value = selected;
+    render();
+  });
+  ui.wifiPassword.addEventListener("input", render);
+  ui.wifiForm.addEventListener("submit", event => {
+    event.preventDefault();
+    configureWifi("save");
+  });
+  ui.wifiRead.addEventListener("click", () => configureWifi("read"));
+  ui.refresh.addEventListener("click", refreshState);
+  ui.review.addEventListener("click", () => {
+    if (submitting || wifiAction || !canWriteFirmware() || !portAvailable(ui.port.value)) return;
+    reviewed = { port: ui.port.value, label: firmwareName() };
+    writeError = "";
+    render();
+    ui.write.focus();
+  });
+  ui.cancel.addEventListener("click", () => {
+    reviewed = null;
+    render();
+    ui.review.focus();
+  });
+  ui.write.addEventListener("click", writeFirmware);
+
+  refreshState();
+})();
+</script>

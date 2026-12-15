@@ -1,0 +1,16 @@
+menu "DIY Voice Wi-Fi"
+
+config DIY_WIFI_SSID
+    string "Home Wi-Fi SSID"
+    default ""
+    help
+        Name of the 2.4 GHz Wi-Fi network shared with your phone or computer.
+
+config DIY_WIFI_PASSWORD
+    string "Home Wi-Fi password"
+    default ""
+    help
+        Wi-Fi password. Leave empty only for an open network.
+        Credentials are stored in the local sdkconfig and firmware image.
+
+endmenu

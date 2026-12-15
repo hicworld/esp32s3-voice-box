@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171820">
+<title>USB 变声器 · DIY 控制台</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #111219; --card: #1c1d27; --line: #343541; --text: #f0f0f5;
+  --muted: #a6a7b8; --purple: #b5a1ff; --lime: #d4f680; --red: #ffa7a2;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  line-height: 1.6; letter-spacing: .01em;
+}
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled, input:disabled, select:disabled { cursor: wait; opacity: .42; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outline-offset: 5px; }
+.shell { width: min(1060px, calc(100% - 48px)); margin: 0 auto; padding: 32px 0; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 11px; font-size: 14px; font-weight: 750; letter-spacing: .16em; }
+.mark { display: flex; align-items: center; gap: 3px; height: 30px; }
+.mark i { display: block; width: 4px; height: 15px; border-radius: 3px; background: var(--purple); }
+.mark i:nth-child(2) { height: 27px; background: var(--lime); }
+.mark i:nth-child(3) { height: 21px; }
+.connection { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #737485; }
+.connection.online .dot { background: var(--lime); box-shadow: 0 0 14px #d4f64044; }
+.hero { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin: 52px 0 30px; }
+.eyebrow { margin: 0 0 10px; color: var(--purple); font-size: 11px; font-weight: 700; letter-spacing: .17em; }
+h1 { margin: 0; font-size: clamp(34px, 5vw, 48px); letter-spacing: -.04em; line-height: 1.25; }
+.lead { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
+.format { flex-shrink: 0; padding-bottom: 4px; color: var(--muted); font-size: 11px; text-align: right; letter-spacing: .08em; }
+.format strong { display: block; color: var(--text); font-size: 20px; font-weight: 500; letter-spacing: -.02em; }
+.error { padding: 12px 16px; margin-bottom: 20px; border: 1px solid #74504f; border-radius: 12px; color: var(--red); background: #302123; font-size: 13px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(270px, 1fr); gap: 20px; }
+.panel { padding: 26px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
+.panel + .panel { margin-top: 20px; }
+.panel-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 22px; }
+h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.step { color: var(--muted); font-size: 11px; letter-spacing: .1em; }
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mode { padding: 18px 12px; border: 1px solid var(--line); border-radius: 13px; background: #232430; color: var(--text); text-align: left; transition: border-color .15s, background .15s; }
+.mode[aria-pressed="true"] { border-color: var(--purple); background: #343044; }
+.mode .number { color: var(--muted); font-size: 10px; letter-spacing: .12em; }
+.mode strong { display: block; margin: 15px 0 3px; font-size: 22px; font-weight: 650; }
+.mode .pitch { color: var(--muted); font-size: 12px; }
+.mode[aria-pressed="true"] .number, .mode[aria-pressed="true"] .pitch { color: var(--purple); }
+.settings-status { display: flex; align-items: center; gap: 7px; min-height: 21px; margin-top: 18px; font-size: 12px; color: var(--muted); }
+.save-status { margin-top: 6px; }
+.status-icon { width: 5px; height: 5px; border-radius: 50%; background: var(--purple); }
+.gain-header { display: flex; align-items: baseline; justify-content: space-between; }
+.gain-value { color: var(--purple); font-size: 26px; font-variant-numeric: tabular-nums; }
+.range { width: 100%; margin: 24px 0 8px; accent-color: var(--purple); height: 7px; }
+.range-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+.note { margin: 15px 0 0; color: var(--muted); font-size: 12px; }
+.mute { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 17px 20px; margin-top: 24px; background: #272936; color: var(--text); border: 1px solid #454755; border-radius: 12px; text-align: left; }
+.mute[aria-pressed="true"] { color: var(--red); border-color: #845f62; background: #36292e; }
+.mute-title { font-size: 14px; font-weight: 650; }
+.mute-indicator { position: relative; width: 36px; height: 21px; border-radius: 20px; background: #626375; flex-shrink: 0; }
+.mute-indicator::after { content: ""; position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; border-radius: 50%; background: #eff0f5; transition: transform .15s; }
+.mute[aria-pressed="true"] .mute-indicator { background: #b57778; }
+.mute[aria-pressed="true"] .mute-indicator::after { transform: translateX(15px); }
+.capture { padding: 10px 13px; border-radius: 10px; background: #282a35; font-size: 13px; color: var(--muted); }
+.capture.active { background: #2a3527; color: var(--lime); }
+.level-heading { display: flex; justify-content: space-between; margin: 26px 0 11px; font-size: 12px; color: var(--muted); }
+.level-value { color: var(--text); font-variant-numeric: tabular-nums; }
+.meter { height: 12px; border-radius: 3px; background: #363844; overflow: hidden; }
+.meter-fill { height: 100%; width: 0; background: var(--lime); transition: width .18s ease-out; }
+.clipped { min-height: 22px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+.clipped.warning { color: var(--red); }
+.confirmed { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 18px; }
+.state-label { margin: 12px 0 4px; color: var(--muted); font-size: 10px; letter-spacing: .06em; }
+.state-value { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.errors { margin: 20px 0 0; color: var(--muted); font-size: 11px; }
+.guide { margin-top: 20px; padding: 22px 26px; border: 1px solid var(--line); border-radius: 16px; }
+.guide p { margin: 0; color: var(--muted); font-size: 12px; }
+.guide p + p { margin-top: 9px; }
+.guide strong { color: var(--text); font-weight: 500; }
+footer { display: flex; justify-content: space-between; gap: 16px; margin-top: 28px; color: #7e8092; font-size: 10px; letter-spacing: .08em; }
+@media (max-width: 760px) {
+  .shell { width: calc(100% - 32px); padding-top: 22px; }
+  .hero { margin-top: 36px; }
+  .format { display: none; }
+  .layout { grid-template-columns: 1fr; }
+  .panel { padding: 22px; }
+  .guide { padding: 20px 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+.control { margin-top: 24px; }
+.control-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.control-heading label { font-size: 13px; }
+.control-heading output { color: var(--purple); font-size: 15px; font-variant-numeric: tabular-nums; }
+.control .range { margin-top: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.action { padding: 10px 14px; color: var(--text); background: #2c2d3c; border: 1px solid #4a4b5b; border-radius: 9px; font-size: 12px; }
+.action.primary { color: #18161e; background: var(--purple); border-color: var(--purple); font-weight: 650; }
+.toggles { display: flex; gap: 18px; flex-wrap: wrap; margin: 22px 0 0; }
+.toggles label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--purple); }
+details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 15px; }
+summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 20px; }
+.stat-label { display: block; color: var(--muted); font-size: 10px; }
+.stat-value { display: block; font-size: 14px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.field { display: block; margin: 17px 0 6px; color: var(--muted); font-size: 12px; }
+select { width: 100%; min-width: 0; color: var(--text); background: #272936; border: 1px solid #454755; border-radius: 8px; padding: 9px 10px; font-size: 12px; }
+.monitor-status { margin: 14px 0 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.monitor-status.warning { color: var(--red); }
+.monitor-actions { margin-top: 16px; }
+.monitor-guide { color: var(--muted); font-size: 11px; margin: 14px 0 0; }
+.monitor-title { color: var(--lime); }
+.preset-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.preset { min-width: 0; padding: 11px 9px; border: 1px solid var(--line); border-radius: 10px; background: #232430; color: var(--text); text-align: left; }
+.preset[aria-pressed="true"] { border-color: var(--purple); background: #343044; }
+.preset strong { display: block; font-size: 14px; font-weight: 650; }
+.preset small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.preset-current { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; font-size: 12px; color: var(--muted); }
+.preset-current strong { color: var(--purple); font-weight: 600; }
+.manual-controls .modes { margin-top: 18px; }
+.manual-controls .mode { padding: 10px 12px; }
+.manual-controls .mode strong { margin-top: 6px; font-size: 16px; }
+@media (max-width: 500px) {
+  .preset-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>VOICE / DIY</div>
+    <div class="connection" id="connection"><span class="dot"></span><span id="connectionText">正在连接设备</span></div>
+  </header>
+  <div class="hero">
+    <div><p class="eyebrow">ESP32-S3 · AUDIO CONTROL</p><h1>USB 变声器</h1><p class="lead">调整音高与质感，用耳机听见变化。</p></div>
+    <div class="format"><strong>48 kHz / 16 bit</strong>MONO · USB AUDIO</div>
+  </div>
+  <div class="error" id="error" role="alert" hidden></div>
+  <div class="layout">
+    <section aria-label="声音控制">
+      <div class="panel">
+        <div class="panel-title"><h2>音色预设</h2><span class="step">01 / VOICE</span></div>
+        <div class="preset-grid" id="voicePresets" role="group" aria-label="十二种音色预设"></div>
+        <div class="preset-current"><span>当前音色</span><strong id="presetName">连接后读取</strong></div>
+        <p class="note" id="presetSupport">人物预设采用移调、滤波与效果混合塑造风格，听感随你的原声变化。</p>
+        <details class="manual-controls">
+          <summary>手动调整音高与效果</summary>
+        <div class="modes" role="group" aria-label="声音模式">
+          <button class="mode device-control" data-mode="dry" aria-pressed="true" disabled><span class="number">01</span><strong>原声</strong><span class="pitch">0 半音</span></button>
+          <button class="mode device-control" data-mode="low" aria-pressed="false" disabled><span class="number">02</span><strong>低沉</strong><span class="pitch">−4 半音</span></button>
+          <button class="mode device-control" data-mode="high" aria-pressed="false" disabled><span class="number">03</span><strong>高音</strong><span class="pitch">+4 半音</span></button>
+        </div>
+        <div class="control">
+          <div class="control-heading"><label for="pitch">连续音高</label><output id="pitchValue" for="pitch">0 半音</output></div>
+          <input class="range device-control" id="pitch" type="range" min="-24" max="24" step="0.1" value="0" disabled>
+          <div class="range-labels"><span id="pitchMinLabel">−24 半音</span><span>原始音高</span><span id="pitchMaxLabel">+24 半音</span></div>
+        </div>
+        <div class="toggles">
+          <label><input class="device-control natural-control" type="checkbox" id="natural_voice" disabled>自然人声模式</label>
+        </div>
+        <div class="control">
+          <div class="control-heading"><label for="formant">共振峰调整</label><output id="formantValue" for="formant">0 半音</output></div>
+          <input class="range device-control natural-control" id="formant" type="range" min="-6" max="6" step="0.1" value="0" disabled>
+          <div class="range-labels"><span id="formantMinLabel">−6 半音</span><span>保持音高单独调音色</span><span id="formantMaxLabel">+6 半音</span></div>
+        </div>
+        <p class="note">自然人声模式使用约 40 ms 算法缓冲，清辅音或低置信度片段保留原声。共振峰调整在自然模式下生效。</p>
+        <div class="control">
+          <div class="control-heading"><label for="robot">机器人混合</label><output id="robotValue" for="robot">0%</output></div>
+          <input class="range device-control" id="robot" type="range" min="0" max="100" step="1" value="0" disabled>
+          <div class="range-labels"><span>自然</span><span>90 Hz 环形调制</span><span>机械感</span></div>
+        </div>
+        <div class="control">
+          <label class="field" for="tone">音色滤波</label>
+          <select class="device-control extended-control" id="tone" disabled>
+            <option value="0">自然</option><option value="1">厚暖</option><option value="2">明亮</option><option value="3">对讲机</option><option value="4">纤细</option>
+          </select>
+        </div>
+        <div class="control">
+          <div class="control-heading"><label for="echo">回响混合</label><output id="echoValue" for="echo">0%</output></div>
+          <input class="range device-control extended-control" id="echo" type="range" min="0" max="65" step="1" value="0" disabled>
+          <div class="range-labels"><span>0%</span><span>300 ms 延迟</span><span>65%</span></div>
+        </div>
+        <div class="control">
+          <div class="control-heading"><label for="tremolo">颤音混合</label><output id="tremoloValue" for="tremolo">0%</output></div>
+          <input class="range device-control extended-control" id="tremolo" type="range" min="0" max="35" step="1" value="0" disabled>
+          <div class="range-labels"><span>0%</span><span>5 Hz 振幅变化</span><span>35%</span></div>
+        </div>
+        <p class="note">原声、低沉、高音快捷键会重置机器人、音色滤波、回响和颤音。手动增益与人声整理开关可单独调整。</p>
+        </details>
+        <div class="settings-status" role="status"><span class="status-icon"></span><span id="settingsStatus">连接后即可调整</span></div>
+        <div class="settings-status save-status" role="status"><span class="status-icon"></span><span id="storageStatus">连接后显示自动保存状态</span></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><h2>人声整理</h2><span class="step">02 / CLEAN</span></div>
+        <div class="actions">
+          <button class="action primary device-control extended-control" id="clearPreset" disabled>恢复清晰原声</button>
+          <button class="action device-control" id="voiceBoost" disabled>提升人声音量</button>
+          <button class="action device-control" id="processingBypass" disabled>旁路降噪与 AGC</button>
+        </div>
+        <div class="toggles">
+          <label><input class="device-control" type="checkbox" id="noise_enabled" disabled>基础降噪</label>
+          <label><input class="device-control" type="checkbox" id="agc_enabled" disabled>自动增益 AGC</label>
+        </div>
+        <p class="note">采集先固定去直流并抑制 30 Hz 以下超低频，再按“基础降噪”开关应用 80 Hz 高通与柔和噪声门。</p>
+        <p class="note">AGC 在安静时减少增益提升。切换音色保留麦克风增益、静音和人声整理参数。“提升人声音量”只启用 AGC、设置目标 −18 dBFS 与最大提升 +12 dB。</p>
+        <details>
+          <summary>高级参数</summary>
+          <div class="control"><div class="control-heading"><label for="agc_target_dbfs">AGC 目标电平</label><output id="agc_target_dbfsValue">−22 dBFS</output></div><input class="range device-control" id="agc_target_dbfs" type="range" min="-36" max="-12" step="1" value="-22" disabled></div>
+          <div class="control"><div class="control-heading"><label for="agc_max_gain_db">AGC 最大提升</label><output id="agc_max_gain_dbValue">12 dB</output></div><input class="range device-control" id="agc_max_gain_db" type="range" min="0" max="24" step="1" value="12" disabled></div>
+          <div class="control"><div class="control-heading"><label for="noise_threshold_dbfs">噪声门阈值</label><output id="noise_threshold_dbfsValue">−48 dBFS</output></div><input class="range device-control" id="noise_threshold_dbfs" type="range" min="-72" max="-30" step="1" value="-48" disabled></div>
+          <div class="control"><div class="control-heading"><label for="noise_attenuation_db">停顿衰减</label><output id="noise_attenuation_dbValue">12 dB</output></div><input class="range device-control" id="noise_attenuation_db" type="range" min="0" max="24" step="1" value="12" disabled></div>
+        </details>
+      </div>
+      <div class="panel">
+        <div class="gain-header"><h2><label for="gain">麦克风增益</label></h2><output class="gain-value" id="gainValue" for="gain">×8</output></div>
+        <input class="range device-control" id="gain" type="range" min="0" max="16" step="0.5" value="8" disabled>
+        <div class="range-labels"><span>×0</span><span>×8</span><span>×16</span></div>
+        <p class="note">声音偏小时逐步调整增益。限幅频繁时先改善收音与低频干扰，再考虑增加增益。</p>
+        <button class="mute device-control" id="mute" type="button" aria-pressed="false" disabled><span class="mute-title" id="muteText">麦克风静音</span><span class="mute-indicator" aria-hidden="true"></span></button>
+      </div>
+    </section>
+    <aside aria-label="设备状态和耳机监听">
+      <div class="panel">
+        <div class="panel-title"><h2>设备状态</h2><span class="step">LIVE</span></div>
+        <div class="capture" id="capture">等待设备连接</div>
+        <div class="level-heading"><span>输出电平</span><span class="level-value" id="levelValue">—</span></div>
+        <div class="meter" role="meter" id="meter" aria-label="输出电平" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="meter-fill" id="meterFill"></div></div>
+        <div class="clipped" id="clipped">连接后显示音频状态</div>
+        <div class="stats">
+          <div><span class="stat-label">输入 RMS</span><span class="stat-value" id="inputLevel">—</span></div>
+          <div><span class="stat-label">滤波后 RMS</span><span class="stat-value" id="filteredLevel">—</span></div>
+          <div><span class="stat-label">前级 RMS</span><span class="stat-value" id="outputLevel">—</span></div>
+          <div><span class="stat-label">USB 实际 RMS</span><span class="stat-value" id="usbLevel">—</span></div>
+          <div><span class="stat-label">AGC 增益</span><span class="stat-value" id="agcGain">—</span></div>
+          <div><span class="stat-label">噪声门增益</span><span class="stat-value" id="noiseGain">—</span></div>
+          <div><span class="stat-label">限幅器增益</span><span class="stat-value" id="limiterGain">—</span></div>
+          <div><span class="stat-label">自然人声检测</span><span class="stat-value" id="naturalStats">—</span></div>
+        </div>
+        <p class="errors" id="timing">处理用时 —</p>
+        <div class="confirmed">
+          <p class="state-label">设备已确认的目标</p><p class="state-value" id="targetState">—</p>
+          <p class="state-label">最近应用到音频的设置</p><p class="state-value" id="appliedState">—</p>
+        </div>
+        <p class="errors" id="captureErrors">采集错误 —</p>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><h2 class="monitor-title">电脑耳机监听</h2><span class="step">MONITOR</span></div>
+        <p class="note">将盒子 USB 接到这台电脑，把电脑输出设为耳机。监听播放盒子已经处理过的 USB 音频，音量从 15% 开始。</p>
+        <div class="actions monitor-actions"><button class="action" id="refreshDevices">读取音频设备</button></div>
+        <label class="field" for="monitorInput">明确选择 USB 麦克风</label>
+        <select id="monitorInput" disabled><option value="">先读取设备，再选择 USB 输入</option></select>
+        <label class="field" for="monitorOutput">耳机输出</label>
+        <select id="monitorOutput" disabled><option value="">系统默认输出 · 请设为耳机</option></select>
+        <div class="control"><div class="control-heading"><label for="monitorVolume">耳机监听音量</label><output id="monitorVolumeValue" for="monitorVolume">15%</output></div><input class="range" id="monitorVolume" type="range" min="0" max="100" step="1" value="15"></div>
+        <div class="actions monitor-actions"><button class="action primary" id="startMonitor" disabled>开始耳机监听</button><button class="action" id="stopMonitor" disabled>停止监听</button></div>
+        <p class="monitor-status" id="monitorStatus" role="status">正在检查浏览器支持。</p>
+        <p class="monitor-guide">电脑运行 tools/启动耳机监听.cmd，再打开 http://127.0.0.1:8766。普通设备 IP 的 HTTP 页面可控制参数，监听需要电脑 localhost 或 HTTPS 的浏览器环境。</p>
+        <p class="monitor-guide">监听包含 USB、变声算法和浏览器缓冲延迟。播放设备由电脑管理，请实际佩戴耳机。</p>
+      </div>
+    </aside>
+  </div>
+  <div class="guide">
+    <p><strong>手机控制</strong>　手机与变声器连接同一 Wi-Fi，在浏览器打开设备 IP 地址。地址可从串口启动日志或路由器设备列表查看。</p>
+    <p><strong>录音使用</strong>　将原生 USB 接到录音主机，打开录音 App 并选择盒子作为麦克风。页面显示“USB 采集中”后录音，再回放试听。</p>
+    <p>调整停稳约 2 秒后自动保存到设备，看到“已保存”后再断电，重启会恢复已保存参数。耳机监听的输入、输出选择与音量属于浏览器设置，不保存到 ESP32。</p>
+  </div>
+  <footer><span>DIY VOICE CONTROLLER</span><span>声音处理在 ESP32-S3 上运行</span></footer>
+</main>
+<script>
+"use strict";
+const VOICE_PRESETS = [
+  { id: "clear", name: "清晰原声", description: "自然音高与音色", pitch_semitones: 0, robot_mix: 0, tone_mode: 0, echo_mix: 0, tremolo_mix: 0, natural_voice: false, formant_semitones: 0 },
+  { id: "boy", name: "男孩", description: "轻快明亮的高音", pitch_semitones: 3, robot_mix: 0, tone_mode: 2, echo_mix: 0, tremolo_mix: 0, natural_voice: false, formant_semitones: 0 },
+  { id: "girl", name: "女孩", description: "轻盈纤细的高音", pitch_semitones: 6, robot_mix: 0, tone_mode: 4, echo_mix: 0, tremolo_mix: 0, natural_voice: false, formant_semitones: 0 },
+  { id: "man", name: "女变男", description: "男人取向的自然低音", pitch_semitones: -3.5, robot_mix: 0, tone_mode: 0, echo_mix: 0, tremolo_mix: 0, natural_voice: true, formant_semitones: -1.5 },
+  { id: "woman", name: "男变女", description: "女人取向的自然高音", pitch_semitones: 3.5, robot_mix: 0, tone_mode: 0, echo_mix: 0, tremolo_mix: 0, natural_voice: true, formant_semitones: 1.5 },
+  { id: "elder", name: "老人", description: "低音与轻微颤动", pitch_semitones: -1.5, robot_mix: 0, tone_mode: 1, echo_mix: 0, tremolo_mix: 0.20, natural_voice: false, formant_semitones: 0 },
+  { id: "robot", name: "机器人", description: "窄频机械调制", pitch_semitones: -1, robot_mix: 1, tone_mode: 3, echo_mix: 0, tremolo_mix: 0, natural_voice: false, formant_semitones: 0 },
+  { id: "monster", name: "怪兽", description: "深沉粗粝的低音", pitch_semitones: -9, robot_mix: 0.15, tone_mode: 1, echo_mix: 0, tremolo_mix: 0, natural_voice: false, formant_semitones: 0 },
+  { id: "echo", name: "回响", description: "自然人声叠加回声", pitch_semitones: 0, robot_mix: 0, tone_mode: 0, echo_mix: 0.38, tremolo_mix: 0, natural_voice: false, formant_semitones: 0 },
+  { id: "chipmunk", name: "花栗鼠", description: "俏皮纤细的高音", pitch_semitones: 9, robot_mix: 0, tone_mode: 4, echo_mix: 0, tremolo_mix: 0, natural_voice: false, formant_semitones: 0 },
+  { id: "radio", name: "对讲机", description: "窄频通话的质感", pitch_semitones: -0.3, robot_mix: 0.05, tone_mode: 3, echo_mix: 0, tremolo_mix: 0, natural_voice: false, formant_semitones: 0 },
+  { id: "ghost", name: "幽灵", description: "低音回声与颤动", pitch_semitones: -5, robot_mix: 0, tone_mode: 1, echo_mix: 0.28, tremolo_mix: 0.15, natural_voice: false, formant_semitones: 0 }
+];
+const BASE_FX_FIELDS = ["pitch_semitones", "robot_mix", "tone_mode", "echo_mix", "tremolo_mix"];
+const FX_FIELDS = [...BASE_FX_FIELDS, "natural_voice", "formant_semitones"];
+const TONE_NAMES = ["自然", "厚暖", "明亮", "对讲机", "纤细"];
+const elements = Object.fromEntries(Array.from(document.querySelectorAll("[id]"), el => [el.id, el]));
+const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
+const presetButtons = VOICE_PRESETS.map(preset => {
+  const button = document.createElement("button");
+  button.className = "preset device-control extended-control";
+  button.type = "button";
+  button.disabled = true;
+  button.dataset.preset = preset.id;
+  button.dataset.natural = String(preset.natural_voice);
+  button.setAttribute("aria-pressed", "false");
+  const name = document.createElement("strong");
+  name.textContent = preset.name;
+  const description = document.createElement("small");
+  description.textContent = preset.description;
+  button.append(name, description);
+  button.addEventListener("click", () => applyVoicePreset(preset));
+  elements.voicePresets.append(button);
+  return button;
+});
+const deviceControls = Array.from(document.querySelectorAll(".device-control"));
+const modeNames = { dry: "原声", low: "低沉", high: "高音", custom: "自定义" };
+const modePitches = { dry: 0, low: -4, high: 4 };
+const defaults = {
+  mode: "dry", gain: 8, muted: false, pitch_semitones: 0, robot_mix: 0,
+  tone_mode: 0, echo_mix: 0, tremolo_mix: 0,
+  natural_voice: false, formant_semitones: 0,
+  agc_enabled: false, noise_enabled: false, agc_target_dbfs: -22,
+  agc_max_gain_db: 12, noise_threshold_dbfs: -48, noise_attenuation_db: 12
+};
+const advancedFields = ["agc_target_dbfs", "agc_max_gain_db", "noise_threshold_dbfs", "noise_attenuation_db"];
+let state = null;
+let online = false;
+let attempted = false;
+let busy = false;
+let pending = {};
+let sending = null;
+let mutationDue = 0;
+let timer;
+
+function mergeSettings(base, patch) {
+  const merged = Object.assign({}, base, patch);
+  if (patch && patch.mode in modePitches && patch.pitch_semitones === undefined) {
+    merged.pitch_semitones = modePitches[patch.mode];
+  }
+  return merged;
+}
+function desiredSettings() {
+  return mergeSettings(mergeSettings(Object.assign({}, defaults, state && state.settings), sending), pending);
+}
+function signed(value) {
+  const number = Math.round(Number(value) * 10) / 10;
+  return (number > 0 ? "+" : "") + number;
+}
+function semitoneLimit(field, maximum, legacyLimit) {
+  if (!state) return maximum;
+  const limit = state.limits?.[field];
+  return Number.isFinite(limit) && limit >= 0.1 ?
+    Math.floor(Math.min(limit, maximum) * 10) / 10 : legacyLimit;
+}
+function renderSemitoneRange(id, limit, value) {
+  const input = elements[id];
+  input.min = -limit;
+  input.max = limit;
+  input.value = value;
+  elements[id + "MinLabel"].textContent = "−" + limit + " 半音";
+  elements[id + "MaxLabel"].textContent = "+" + limit + " 半音";
+  elements[id + "Value"].textContent = signed(input.valueAsNumber) + " 半音";
+}
+function supportsExtendedEffects() {
+  return Boolean(state && state.settings && BASE_FX_FIELDS.every(key => Number.isFinite(state.settings[key])));
+}
+function supportsNaturalVoice() {
+  return Boolean(state && state.settings && typeof state.settings.natural_voice === "boolean" &&
+    Number.isFinite(state.settings.formant_semitones));
+}
+function matchingVoicePreset(settings) {
+  if (!settings || !BASE_FX_FIELDS.every(key => Number.isFinite(settings[key]))) return null;
+  const hasNatural = typeof settings.natural_voice === "boolean" && Number.isFinite(settings.formant_semitones);
+  return VOICE_PRESETS.find(preset => {
+    if (!BASE_FX_FIELDS.every(key => Math.abs(settings[key] - preset[key]) <= 0.00001)) return false;
+    if (!hasNatural) return !preset.natural_voice;
+    return settings.natural_voice === preset.natural_voice &&
+      Math.abs(settings.formant_semitones - preset.formant_semitones) <= 0.00001;
+  }) || null;
+}
+function describe(settings) {
+  const value = Object.assign({}, defaults, settings);
+  const preset = matchingVoicePreset(settings);
+  const name = preset ? preset.name : (supportsExtendedEffects() ? "自定义" : modeNames[value.mode]);
+  return name + " " + signed(value.pitch_semitones) + " 半音 · " +
+    TONE_NAMES[value.tone_mode] + " · 机器人 " + Math.round(value.robot_mix * 100) +
+    "% / 回响 " + Math.round(value.echo_mix * 100) + "% / 颤音 " + Math.round(value.tremolo_mix * 100) +
+    "% · " + (value.natural_voice ? "自然人声 / 共振峰 " + signed(value.formant_semitones) : "风格音效") +
+    " · ×" + value.gain + " · " + (value.noise_enabled ? "降噪开" : "降噪关") +
+    " / " + (value.agc_enabled ? "AGC开" : "AGC关") + " · " + (value.muted ? "静音" : "声音开启");
+}
+function formatDb(value, suffix) {
+  return Number.isFinite(value) ? value.toFixed(1) + " " + suffix : "—";
+}
+function renderStorage(queued) {
+  const storage = state && state.storage;
+  let message = "连接后显示自动保存状态";
+  if (state && !online) {
+    message = "设备离线，保存状态待确认";
+  } else if (online && !storage) {
+    message = "固件未提供保存状态";
+  } else if (online && (queued || sending)) {
+    message = "设置待发送，保存状态待确认";
+  } else if (storage) {
+    const labels = {
+      saved: "已保存 · 重启恢复",
+      pending: "待保存 · 调整停稳约 2 秒后写入",
+      saving: "正在保存",
+      error: "保存异常，请检查设备状态",
+      default: "首次使用默认设置"
+    };
+    message = labels[storage.status] || "固件未提供保存状态";
+    if (storage.status === "saved" && storage.saved_revision !== state.revision) {
+      message = "待保存 · 最新参数尚未写入";
+    }
+  }
+  elements.storageStatus.textContent = "自动保存 · " + message;
+  elements.storageStatus.title = storage && storage.last_error && storage.last_error !== "ESP_OK" ? storage.last_error : "";
+}
+function render() {
+  const desired = desiredSettings();
+  const queued = Object.keys(pending).length > 0;
+  deviceControls.forEach(control => { control.disabled = !online; });
+  const extended = supportsExtendedEffects();
+  const natural = extended && supportsNaturalVoice();
+  document.querySelectorAll(".extended-control").forEach(control => { control.disabled = !online || !extended; });
+  document.querySelectorAll(".natural-control").forEach(control => { control.disabled = !online || !natural; });
+  const currentPreset = extended ? matchingVoicePreset(desired) : null;
+  presetButtons.forEach(button => {
+    button.disabled = !online || !extended || (button.dataset.natural === "true" && !natural);
+    button.setAttribute("aria-pressed", String(Boolean(currentPreset && button.dataset.preset === currentPreset.id)));
+  });
+  elements.presetName.textContent = !state ? "连接后读取" : (extended ? (currentPreset ? currentPreset.name : "自定义") : "基础音色");
+  elements.presetSupport.textContent = online && !extended ?
+    "升级固件后可使用扩展预设。当前基础控件可继续调整。" :
+    "人物预设采用移调与共振峰等 DSP 处理塑造风格，听感随你的原声变化。切换音色会保留麦克风增益、静音和人声整理参数。" +
+    (online && !natural ? " 自然人声预设需升级固件后使用。" : "");
+  const pitchLimit = semitoneLimit("pitch_semitones", 24, extended ? 12 : 6);
+  const formantLimit = semitoneLimit("formant_semitones", 6, 3);
+  renderSemitoneRange("pitch", pitchLimit, desired.pitch_semitones);
+  renderSemitoneRange("formant", formantLimit, desired.formant_semitones);
+  modeButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === desired.mode)));
+  elements.gain.value = desired.gain;
+  elements.gainValue.textContent = "×" + desired.gain;
+  elements.robot.value = Math.round(desired.robot_mix * 100);
+  elements.robotValue.textContent = Math.round(desired.robot_mix * 100) + "%";
+  elements.tone.value = desired.tone_mode;
+  elements.echo.value = Math.round(desired.echo_mix * 100);
+  elements.echoValue.textContent = Math.round(desired.echo_mix * 100) + "%";
+  elements.tremolo.value = Math.round(desired.tremolo_mix * 100);
+  elements.tremoloValue.textContent = Math.round(desired.tremolo_mix * 100) + "%";
+  ["noise_enabled", "agc_enabled", "natural_voice"].forEach(key => { elements[key].checked = desired[key]; });
+  advancedFields.forEach(key => {
+    elements[key].value = desired[key];
+    elements[key + "Value"].textContent = desired[key] + (key.endsWith("dbfs") ? " dBFS" : " dB");
+  });
+  elements.mute.setAttribute("aria-pressed", String(desired.muted));
+  elements.muteText.textContent = desired.muted ? "解除静音" : "麦克风静音";
+  elements.connection.classList.toggle("online", online);
+  elements.connectionText.textContent = online ? "设备已连接" : (attempted ? "设备连接中断" : "正在连接设备");
+  elements.capture.classList.toggle("active", online && state.audio_active);
+  elements.capture.textContent = !online ? "等待设备连接" : (state.audio_active ? "USB 采集中" : "等待 USB 采集 · 请打开录音 App 或开始监听");
+  let status = "连接后即可调整";
+  if (state) {
+    status = !online ? "连接中断，正在自动重试" : "设置已应用";
+    if (online && state.revision !== state.applied_revision) {
+      status = state.audio_active ? "设备已确认，正在应用" : "设备已确认，等待 USB 开始采集后应用";
+    }
+    if (sending) status = "正在发送设置 · 右侧显示设备确认值";
+    if (queued) status = "调整待发送 · 右侧显示设备确认值";
+    elements.targetState.textContent = describe(state.settings);
+    elements.appliedState.textContent = describe(state.applied);
+    elements.captureErrors.textContent = "采集错误 " + state.capture_errors;
+  }
+  elements.settingsStatus.textContent = status;
+  renderStorage(queued);
+  const peak = online && state.audio_active ? Math.round(Math.max(0, Math.min(1, state.peak)) * 100) : 0;
+  elements.meterFill.style.width = peak + "%";
+  elements.meter.setAttribute("aria-valuenow", String(peak));
+  elements.levelValue.textContent = online ? peak + "%" : "—";
+  const clipped = online && state.audio_active && state.clipped;
+  elements.clipped.classList.toggle("warning", clipped);
+  elements.clipped.textContent = !online ? "连接后显示音频状态" :
+    (!state.audio_active ? "等待音频输入" : (clipped ? "电平过大，已限幅 · 请降低增益" : "输入正常"));
+  const processing = online && state.audio_active && state.processing ? state.processing : {};
+  [["inputLevel", "input_dbfs", "dBFS"], ["filteredLevel", "filtered_dbfs", "dBFS"],
+   ["outputLevel", "output_dbfs", "dBFS"], ["usbLevel", "usb_dbfs", "dBFS"], ["agcGain", "agc_gain_db", "dB"],
+   ["noiseGain", "noise_gain_db", "dB"], ["limiterGain", "limiter_gain_db", "dB"]]
+    .forEach(([id, key, suffix]) => { elements[id].textContent = formatDb(processing[key], suffix); });
+  const naturalMeasured = Number.isFinite(processing.natural_confidence) && Number.isFinite(processing.natural_f0_hz);
+  elements.naturalStats.textContent = naturalMeasured ?
+    "基频 " + (processing.natural_voiced && processing.natural_f0_hz > 0 ? Math.round(processing.natural_f0_hz) + " Hz" : "—") +
+    " / 浊音置信度 " + Math.round(Math.max(0, Math.min(1, processing.natural_confidence)) * 100) + "%" : "—";
+  elements.timing.textContent = Number.isFinite(processing.last_us) ?
+    "处理 " + processing.last_us + " µs / 峰值 " + processing.max_us +
+    " µs · DSP " + processing.dsp_us + " µs / 峰值 " + processing.dsp_max_us + " µs" : "处理用时 —";
+}
+function schedule(delay) {
+  clearTimeout(timer);
+  timer = setTimeout(sync, delay);
+}
+function queuePatch(patch, debounce) {
+  if (patch.mode in modePitches && patch.pitch_semitones === undefined) delete pending.pitch_semitones;
+  pending = Object.assign({}, pending, patch);
+  mutationDue = Date.now() + (debounce ? 150 : 0);
+  render();
+  schedule(Math.max(0, mutationDue - Date.now()));
+}
+async function sync() {
+  if (busy) return;
+  busy = true;
+  const hasChanges = Object.keys(pending).length > 0;
+  const patch = online && hasChanges && Date.now() >= mutationDue ? pending : null;
+  if (patch) { sending = patch; pending = {}; render(); }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3000);
+  try {
+    const response = await fetch(patch ? "/api/control" : "/api/state", {
+      method: patch ? "POST" : "GET",
+      headers: patch ? { "Content-Type": "application/json" } : {},
+      body: patch ? JSON.stringify(patch) : undefined,
+      cache: "no-store", signal: controller.signal
+    });
+    if (!response.ok) {
+      const details = await response.json().catch(() => ({}));
+      const error = new Error("设备请求失败（HTTP " + response.status + "）。" + (typeof details.error === "string" ? details.error : "页面会自动重试。"));
+      error.rejected = response.status >= 400 && response.status < 500;
+      throw error;
+    }
+    const result = await response.json();
+    if (!result.settings || !result.applied ||
+        !Object.prototype.hasOwnProperty.call(modeNames, result.settings.mode) ||
+        !Object.prototype.hasOwnProperty.call(modeNames, result.applied.mode)) {
+      throw new Error("设备状态格式异常，正在重新连接。");
+    }
+    state = result;
+    online = true;
+    elements.error.hidden = true;
+  } catch (error) {
+    online = false;
+    if (patch && !error.rejected) {
+      const retry = Object.assign({}, patch, pending);
+      if (pending.mode in modePitches && pending.pitch_semitones === undefined) delete retry.pitch_semitones;
+      pending = retry;
+    }
+    elements.error.textContent = error.name === "AbortError" ?
+      "设备响应超时，请确认处于同一 Wi-Fi。页面会自动重试。" : error.message;
+    if (error instanceof TypeError) elements.error.textContent = "无法连接设备，请检查设备地址与 Wi-Fi。页面会自动重试。";
+    if (error.rejected) elements.error.textContent += " 此次调整未被接受。";
+    elements.error.hidden = false;
+  } finally {
+    clearTimeout(timeout);
+    sending = null;
+    attempted = true;
+    busy = false;
+    render();
+    schedule(online && Object.keys(pending).length ? Math.max(0, mutationDue - Date.now()) : 1000);
+  }
+}
+function applyBasicMode(mode) {
+  const patch = { mode };
+  const settings = state && state.settings ? state.settings : {};
+  ["robot_mix", "tone_mode", "echo_mix", "tremolo_mix", "formant_semitones"].forEach(key => {
+    if (Object.prototype.hasOwnProperty.call(settings, key)) patch[key] = 0;
+  });
+  if (Object.prototype.hasOwnProperty.call(settings, "natural_voice")) patch.natural_voice = false;
+  queuePatch(patch);
+}
+function applyVoicePreset(preset) {
+  if (!online || !supportsExtendedEffects() || (preset.natural_voice && !supportsNaturalVoice())) return;
+  ["mode", ...FX_FIELDS].forEach(key => { delete pending[key]; });
+  const patch = { mode: preset.pitch_semitones === 0 ? "dry" : "custom" };
+  const fields = supportsNaturalVoice() ? FX_FIELDS : BASE_FX_FIELDS;
+  fields.forEach(key => { patch[key] = preset[key]; });
+  queuePatch(patch);
+}
+modeButtons.forEach(button => button.addEventListener("click", () => applyBasicMode(button.dataset.mode)));
+function bindRange(id, makePatch) {
+  const input = elements[id];
+  input.addEventListener("input", () => {
+    const value = input.valueAsNumber;
+    if (!input.disabled && input.validity.valid && Number.isFinite(value)) {
+      queuePatch(makePatch(value), true);
+    }
+  });
+  input.addEventListener("change", () => {
+    if (input.disabled || !input.validity.valid) return;
+    mutationDue = 0;
+    schedule(0);
+  });
+}
+bindRange("gain", value => ({ gain: value }));
+bindRange("pitch", value => ({ mode: "custom", pitch_semitones: value }));
+bindRange("formant", value => ({ formant_semitones: value }));
+bindRange("robot", value => ({ robot_mix: value / 100 }));
+bindRange("echo", value => ({ echo_mix: value / 100 }));
+bindRange("tremolo", value => ({ tremolo_mix: value / 100 }));
+elements.tone.addEventListener("change", () => queuePatch({ tone_mode: Number(elements.tone.value) }));
+advancedFields.forEach(key => bindRange(key, value => ({ [key]: value })));
+["noise_enabled", "agc_enabled", "natural_voice"].forEach(key => {
+  elements[key].addEventListener("change", () => queuePatch({ [key]: elements[key].checked }));
+});
+elements.mute.addEventListener("click", () => queuePatch({ muted: !desiredSettings().muted }));
+elements.clearPreset.addEventListener("click", () => applyVoicePreset(VOICE_PRESETS.find(preset => preset.id === "clear")));
+elements.voiceBoost.addEventListener("click", () => queuePatch({ agc_enabled: true, agc_target_dbfs: -18, agc_max_gain_db: 12 }));
+elements.processingBypass.addEventListener("click", () => queuePatch({ agc_enabled: false, noise_enabled: false }));
+
+const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+const monitorSupported = window.isSecureContext && navigator.mediaDevices &&
+  navigator.mediaDevices.getUserMedia && navigator.mediaDevices.enumerateDevices && AudioContextClass;
+const canSelectOutput = AudioContextClass && typeof AudioContextClass.prototype.setSinkId === "function";
+let inputDevices = [];
+let monitorStream = null;
+let monitorContext = null;
+let monitorSource = null;
+let monitorGain = null;
+let monitorPreparing = false;
+let monitorToken = 0;
+function isUsbInput(label) {
+  return /usb/i.test(label);
+}
+function monitorMessage(text, warning) {
+  elements.monitorStatus.textContent = text;
+  elements.monitorStatus.classList.toggle("warning", Boolean(warning));
+}
+function renderMonitor() {
+  const running = Boolean(monitorStream);
+  const selected = inputDevices.find(device => device.deviceId === elements.monitorInput.value);
+  elements.refreshDevices.disabled = !monitorSupported || monitorPreparing || running;
+  elements.monitorInput.disabled = !inputDevices.length || monitorPreparing || running;
+  elements.monitorOutput.disabled = !canSelectOutput || monitorPreparing || running;
+  elements.startMonitor.disabled = !monitorSupported || monitorPreparing || running || !selected || !isUsbInput(selected.label);
+  elements.stopMonitor.disabled = !running && !monitorPreparing;
+}
+async function stopMonitor(message) {
+  monitorToken++;
+  monitorPreparing = false;
+  const stream = monitorStream;
+  const context = monitorContext;
+  monitorStream = null;
+  monitorContext = null;
+  monitorGain = null;
+  if (monitorSource) monitorSource.disconnect();
+  monitorSource = null;
+  if (stream) stream.getTracks().forEach(track => track.stop());
+  if (context && context.state !== "closed") await context.close().catch(() => {});
+  if (message) monitorMessage(message, false);
+  renderMonitor();
+}
+function mediaError(error) {
+  const messages = {
+    NotAllowedError: "麦克风权限未获允许。请在浏览器地址栏允许此页面使用麦克风，再读取设备。",
+    NotFoundError: "没有找到音频输入。请把盒子原生 USB 接到这台电脑。",
+    NotReadableError: "USB 麦克风暂时无法打开，请检查线缆或关闭占用它的应用。",
+    OverconstrainedError: "所选 USB 麦克风已不可用，请重新读取设备列表。"
+  };
+  return messages[error.name] || error.message || "监听启动失败，请检查浏览器和 USB 设备。";
+}
+async function refreshAudioDevices() {
+  const token = ++monitorToken;
+  monitorPreparing = true;
+  renderMonitor();
+  monitorMessage("正在请求麦克风权限，以读取可选音频设备。", false);
+  let probe = null;
+  try {
+    probe = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false
+    });
+    probe.getTracks().forEach(track => track.stop());
+    probe = null;
+    if (token !== monitorToken) return;
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    if (token !== monitorToken) return;
+    inputDevices = devices.filter(device => device.kind === "audioinput" && device.deviceId !== "default" && device.deviceId !== "communications");
+    elements.monitorInput.replaceChildren(new Option("请选择盒子的 USB 麦克风", ""));
+    inputDevices.forEach(device => {
+      const option = new Option(device.label || "未命名输入", device.deviceId);
+      option.disabled = !isUsbInput(device.label);
+      elements.monitorInput.add(option);
+    });
+    elements.monitorOutput.replaceChildren(new Option("系统默认输出 · 请设为耳机", ""));
+    if (canSelectOutput) {
+      devices.filter(device => device.kind === "audiooutput" && device.deviceId !== "default")
+        .forEach(device => elements.monitorOutput.add(new Option(device.label || "音频输出", device.deviceId)));
+    }
+    monitorMessage(inputDevices.some(device => isUsbInput(device.label)) ?
+      "已读取设备，请明确选择盒子的 USB 麦克风，再开始监听。" :
+      "设备列表中没有名称含 USB 的麦克风，请检查原生 USB 接线及系统录音设备。", !inputDevices.some(device => isUsbInput(device.label)));
+  } catch (error) {
+    if (token === monitorToken) monitorMessage(mediaError(error), true);
+  } finally {
+    if (probe) probe.getTracks().forEach(track => track.stop());
+    if (token === monitorToken) { monitorPreparing = false; renderMonitor(); }
+  }
+}
+async function startMonitor() {
+  const selected = inputDevices.find(device => device.deviceId === elements.monitorInput.value);
+  if (!selected || !isUsbInput(selected.label)) {
+    monitorMessage("请先明确选择盒子的 USB 麦克风。", true);
+    return;
+  }
+  const token = ++monitorToken;
+  monitorPreparing = true;
+  renderMonitor();
+  monitorMessage("正在打开选定的 USB 输入…", false);
+  let stream = null;
+  let context = null;
+  try {
+    context = new AudioContextClass({ latencyHint: "interactive" });
+    monitorContext = context;
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        deviceId: { exact: selected.deviceId },
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false
+      }, video: false
+    });
+    if (token !== monitorToken) return;
+    const track = stream.getAudioTracks()[0];
+    if (!track) throw new Error("所选设备没有提供音频轨道，请重新读取设备。");
+    track.addEventListener("ended", () => {
+      if (token === monitorToken) stopMonitor("USB 输入已断开，监听已停止。");
+    }, { once: true });
+    if (!isUsbInput(track.label)) throw new Error("实际打开的输入名称未包含 USB，已停止。请重新选择盒子麦克风。");
+    if (track.readyState !== "live") throw new Error("USB 音频轨道已停止，请重新读取设备。");
+    monitorStream = stream;
+    if (elements.monitorOutput.value && canSelectOutput) await context.setSinkId(elements.monitorOutput.value);
+    if (token !== monitorToken) return;
+    if (track.readyState !== "live") throw new Error("USB 输入在启动时断开，请重新连接设备。");
+    const gain = context.createGain();
+    gain.gain.value = Number(elements.monitorVolume.value) / 100;
+    const source = context.createMediaStreamSource(stream);
+    source.connect(gain);
+    gain.connect(context.destination);
+    await context.resume();
+    if (token !== monitorToken) { source.disconnect(); return; }
+    if (context.state !== "running") throw new Error("浏览器尚未开始音频播放，请再次点击开始监听。");
+    if (track.readyState !== "live") throw new Error("USB 输入在启动时断开，请重新连接设备。");
+    monitorStream = stream;
+    monitorContext = context;
+    monitorSource = source;
+    monitorGain = gain;
+    stream = null;
+    context = null;
+    monitorMessage("正在监听 · " + track.label + "。音量仅影响这台电脑的耳机。", false);
+  } catch (error) {
+    if (token === monitorToken) monitorMessage(mediaError(error), true);
+  } finally {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      if (monitorStream === stream) monitorStream = null;
+    }
+    if (context && context.state !== "closed") await context.close().catch(() => {});
+    if (monitorContext === context) monitorContext = null;
+    if (token === monitorToken) { monitorPreparing = false; renderMonitor(); }
+  }
+}
+elements.refreshDevices.addEventListener("click", refreshAudioDevices);
+elements.monitorInput.addEventListener("change", renderMonitor);
+elements.startMonitor.addEventListener("click", startMonitor);
+elements.stopMonitor.addEventListener("click", () => stopMonitor("监听已停止。"));
+elements.monitorVolume.addEventListener("input", () => {
+  const volume = Number(elements.monitorVolume.value);
+  elements.monitorVolumeValue.textContent = volume + "%";
+  if (monitorGain && monitorContext) monitorGain.gain.setTargetAtTime(volume / 100, monitorContext.currentTime, 0.02);
+});
+window.addEventListener("pagehide", () => stopMonitor());
+renderMonitor();
+monitorMessage(monitorSupported ?
+  "先读取音频设备，再选择 USB 麦克风。开始前请把电脑输出设为耳机。" :
+  "监听需在电脑的 localhost 或 HTTPS 页面使用。请运行启动耳机监听.cmd，并打开 http://127.0.0.1:8766。", !monitorSupported);
+render();
+sync();
+</script>
+</body>
+</html>

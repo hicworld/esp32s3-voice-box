@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+def boxPage = rootProject.file('../main/index.html')
+def partitionTable = rootProject.file('../build/partition_table/partition-table.bin')
+def generatedAssets = layout.buildDirectory.dir('generated/box-assets')
+
+android {
+    namespace 'com.esp32voice.console'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'com.esp32voice.console'
+        minSdk 26
+        targetSdk 35
+        versionCode 3
+        versionName '1.1.1'
+        buildConfigField 'String', 'DEFAULT_BOX_ADDRESS', '""'
+    }
+
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir(generatedAssets)
+}
+
+dependencies {
+    implementation('com.github.mik3y:usb-serial-for-android:3.11.0') {
+        exclude group: 'androidx.annotation'
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.register('prepareConsolePage') {
+    inputs.file(boxPage)
+    inputs.file(partitionTable)
+    outputs.dir(generatedAssets)
+    doLast {
+        def html = boxPage.getText('UTF-8')
+        if (!html.contains('</head>') || !html.contains('</body>')) {
+            throw new GradleException('The existing ESP32 page is missing its document head or body.')
+        }
+        def output = generatedAssets.get().file('index.html').asFile
+        output.parentFile.mkdirs()
+        html = html.replace('</head>', '<link rel="stylesheet" href="/mobile.css"><script src="/bridge.js"></script></head>')
+        html = html.replace('</body>', '<script src="/mobile.js"></script></body>')
+        output.setText(html, 'UTF-8')
+        generatedAssets.get().file('partition-table.bin').asFile.bytes = partitionTable.bytes
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn(tasks.named('prepareConsolePage')) }
