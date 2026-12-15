@@ -175,16 +175,19 @@ def verify_runtime(stage):
     python = stage / "runtime/python.exe"
     env = {key: value for key, value in os.environ.items()
            if not key.upper().startswith(("PYTHON", "CONDA", "ESPTOOL"))}
-    windows = Path(env["SystemRoot"])
+    windows = Path(os.environ["SystemRoot"])
     env["PATH"] = os.pathsep.join((str(windows / "System32"), str(windows)))
     run = subprocess.run([str(python), "-B", "-I", "-c", RUNTIME_CHECK], cwd=stage,
                          env=env, check=True, capture_output=True, text=True, timeout=15)
     result = json.loads(run.stdout)
     if result["esptool"] != VERSIONS["esptool"]:
         raise ValueError("Runtime 中的 esptool 版本无效。")
-    subprocess.run([str(python), "-B", "-I", "-m", "esptool", "--chip", "esp32s3",
-                    "image_info", str(stage / "build/esp32s3_usb_voice_diy.bin")], cwd=stage,
-                   env=env, check=True, capture_output=True, timeout=15)
+    image = subprocess.run([str(python), "-B", "-I", "-m", "esptool", "--chip", "esp32s3",
+                            "image_info", str(stage / "build/esp32s3_usb_voice_diy.bin")], cwd=stage,
+                           env=env, check=True, capture_output=True, timeout=15)
+    if (b"Checksum:" not in image.stdout or b"Validation Hash:" not in image.stdout
+            or b"(invalid)" in image.stdout or image.stdout.count(b"(valid)") < 2):
+        raise ValueError("应用镜像的 esptool 校验未通过。")
     return result
 
 
