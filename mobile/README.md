@@ -2,6 +2,8 @@
 
 从本项目的 GitHub Releases 下载 `esp32s3-voice-box-android-v1.1.1.apk`，复制到 Android 8.0 或更新版本的手机，打开文件并按系统提示安装。首次启动时，在「设备地址」中填写盒子的局域网 IPv4 地址，或通过「USB 配网」读取并切换地址。手机和盒子接入同一局域网后，可以用 12 种音效预设，也可以调音高、共振峰、回响、颤音、增益、静音、降噪和 AGC。App 显示 USB 采集、参数应用和设备保存状态。
 
+此发布 APK 使用 Release 构建，未启用应用调试。签名沿用早期版本的 Android Debug 证书，以便已有安装覆盖升级。
+
 App 首次安装时设备地址为空。手动保存或通过 USB 读到的地址只保存在本机，重新构建时不会读取开发者的「设备地址.txt」。
 
 ## 通话中切换音效
@@ -46,3 +48,5 @@ cd mobile
 需要发布包时，运行 `.\gradlew.bat --no-daemon --console=plain clean :app:assembleRelease`，输出为 `mobile/app/build/outputs/apk/release/app-release-unsigned.apk`。使用 Android SDK 的 `apksigner` 和自己的密钥签署后，再执行 `apksigner verify --verbose --print-certs` 核对签名。发布签名和密码应保存在仓库以外。
 
 USB 驱动使用 [usb-serial-for-android 3.11.0](https://github.com/mik3y/usb-serial-for-android/tree/3.11.0)，许可文件包含在 APK 内。
+
+Gradle 运行时还包含 Kotlin 标准库 2.2.10 和 JetBrains annotations 13.0。APK 的 assets 中附带运行时归属清单、Apache-2.0 全文，以及 Kotlin JVM 库相关的 ThreeTenBP BSD-3-Clause 和 Boost-1.0 许可。依赖来源及对应文本见[第三方声明](../THIRD_PARTY_NOTICES.md)和[APK 归属清单](app/src/main/assets/runtime-NOTICES.txt)。

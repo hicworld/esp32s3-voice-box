@@ -1,0 +1,52 @@
+Android runtime dependencies
+
+usb-serial-for-android 3.11.0
+Maven coordinate: com.github.mik3y:usb-serial-for-android:3.11.0
+Source: https://github.com/mik3y/usb-serial-for-android/tree/3.11.0
+MIT copyright and full license: usb-serial-LICENSE.txt
+
+Kotlin standard library 2.2.10
+Maven coordinate: org.jetbrains.kotlin:kotlin-stdlib:2.2.10
+Source: https://github.com/JetBrains/kotlin/tree/v2.2.10
+Published sources: https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.2.10/kotlin-stdlib-2.2.10-sources.jar
+Upstream licensing: https://github.com/JetBrains/kotlin/blob/v2.2.10/license/README.md
+Apache-2.0 full license: runtime-Apache-2.0-LICENSE.txt
+
+Copyright notices retained from the published Kotlin sources:
+Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos
+Copyright 2007 Google Inc.
+Copyright 2010-2015 JetBrains s.r.o.
+Copyright 2010-2016 JetBrains s.r.o.
+Copyright 2010-2017 JetBrains s.r.o.
+Copyright 2010-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license
+Copyright 2010-2018 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2019 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2020 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2021 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2022 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2023 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2024 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2011 The Guava Authors
+Copyright Eric Ford & Hubert Holin 2001.
+
+Kotlin collections AbstractList and AbstractMap contain code based on GWT.
+Kotlin UnsignedJVM contains code based on Guava's UnsignedLongs.
+Their Apache-2.0 license is reproduced in runtime-Apache-2.0-LICENSE.txt.
+
+Kotlin time Instant contains code based on the ThreeTenBP project.
+BSD-3-Clause copyright and full license: kotlin-ThreeTenBP-LICENSE.txt
+Kotlin MathJVM contains code based on Boost special math functions.
+Boost Software License 1.0 full license: kotlin-Boost-LICENSE.txt
+
+JetBrains annotations 13.0
+Maven coordinate: org.jetbrains:annotations:13.0
+Published sources: https://repo.maven.apache.org/maven2/org/jetbrains/annotations/13.0/annotations-13.0-sources.jar
+License metadata: https://repo.maven.apache.org/maven2/org/jetbrains/annotations/13.0/annotations-13.0.pom
+Apache-2.0 full license: runtime-Apache-2.0-LICENSE.txt
+
+Copyright notices retained from the published annotations sources:
+Copyright 2000-2009 JetBrains s.r.o.
+Copyright 2000-2012 JetBrains s.r.o.
+Copyright 2000-2013 JetBrains s.r.o.
+Copyright 2006 Sascha Weinreuter

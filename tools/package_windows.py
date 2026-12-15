@@ -102,6 +102,32 @@ def copy_runtime(source, destination):
         raise ValueError("Runtime 含额外的 sitecustomize.py。")
 
 
+def copy_firmware_licenses(stage):
+    description = json.loads((PROJECT / "build/project_description.json").read_text(encoding="utf-8"))
+    sdk = Path(description["idf_path"]).resolve(strict=True)
+    components = set(description["build_components"])
+    files = {
+        "esp-idf/LICENSE": sdk / "LICENSE",
+        "usb_device_uac/LICENSE.txt": PROJECT / "managed_components/espressif__usb_device_uac/license.txt",
+        "cmake_utilities/LICENSE.txt": PROJECT / "managed_components/espressif__cmake_utilities/license.txt",
+        "tinyusb/LICENSE": PROJECT / "managed_components/espressif__tinyusb/LICENSE",
+    }
+    optional = {
+        "lwip": "components/lwip/lwip/COPYING",
+        "mbedtls": "components/mbedtls/mbedtls/LICENSE",
+        "freertos": "components/freertos/FreeRTOS-Kernel/LICENSE.md",
+        "newlib": "components/newlib/COPYING.NEWLIB",
+        "json": "components/json/cJSON/LICENSE",
+    }
+    for component, relative in optional.items():
+        if component in components and (sdk / relative).is_file():
+            files[component + "/" + Path(relative).name] = sdk / relative
+    for relative, source in files.items():
+        destination = stage / "licenses/firmware" / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+
+
 def package_files(stage, runtime, images):
     copy_runtime(runtime, stage / "runtime")
     for relative in PROJECT_FILES:
@@ -112,6 +138,7 @@ def package_files(stage, runtime, images):
     for relative in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
         if (PROJECT / relative).is_file():
             shutil.copy2(PROJECT / relative, stage / relative)
+    copy_firmware_licenses(stage)
     (stage / "build").mkdir()
     shutil.copy2(PROJECT / "build/flasher_args.json", stage / "build/flasher_args.json")
     for entry, image in zip(FLASH_FILES, images):
@@ -136,6 +163,9 @@ def package_files(stage, runtime, images):
         "esptool source: https://github.com/espressif/esptool/tree/v4.12.0",
         "pyserial source/license: https://github.com/pyserial/pyserial/tree/v3.5",
         "Additional pyserial license copy: tools/windows_licenses/pyserial-LICENSE.txt.", "",
+        "Firmware dependency license copies: licenses/firmware/.",
+        "ESP-IDF source: https://github.com/espressif/esp-idf/tree/v5.4.3",
+        "Managed dependency versions are pinned in the release source dependencies.lock.", "",
     ]
     notices += [f"{name} {version}" for name, version in sorted(VERSIONS.items())]
     (stage / "WINDOWS_THIRD_PARTY_NOTICES.txt").write_text("\n".join(notices) + "\n", encoding="utf-8")
@@ -165,17 +195,22 @@ def write_zip(stage, output, runtime_info):
                 "wifi_build_defaults": "empty", "files_sha256": hashes}
     (stage / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     output.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for path in sorted(stage.rglob("*")):
-            if not path.is_file():
-                continue
-            entry = zipfile.ZipInfo(PACKAGE + "/" + path.relative_to(stage).as_posix(), (2026, 1, 1, 0, 0, 0))
-            entry.create_system = 3
-            entry.external_attr = 0o100644 << 16
-            entry.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(entry, path.read_bytes(), compresslevel=9)
-    checksum = hashlib.sha256(output.read_bytes()).hexdigest()
-    output.with_suffix(output.suffix + ".sha256").write_text(f"{checksum}  {output.name}\n", encoding="ascii")
+    with tempfile.TemporaryDirectory(prefix=".esp32-package-", dir=output.parent) as temporary:
+        archive_path = Path(temporary) / output.name
+        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+            for path in sorted(stage.rglob("*")):
+                if not path.is_file():
+                    continue
+                entry = zipfile.ZipInfo(PACKAGE + "/" + path.relative_to(stage).as_posix(), (2026, 1, 1, 0, 0, 0))
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                entry.compress_type = zipfile.ZIP_DEFLATED
+                archive.writestr(entry, path.read_bytes(), compresslevel=9)
+        checksum = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+        checksum_path = Path(temporary) / (output.name + ".sha256")
+        checksum_path.write_text(f"{checksum}  {output.name}\n", encoding="ascii")
+        archive_path.replace(output)
+        checksum_path.replace(output.with_suffix(output.suffix + ".sha256"))
     return checksum
 
 
